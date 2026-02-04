@@ -1,0 +1,57 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "factoryName": {
+            "value": "MyDataFactory"
+        },
+        "sftpHost": {
+            "value": "sftp.example.com"
+        },
+        "sftpPort": {
+            "value": 22
+        },
+        "sftpUserName": {
+            "value": "username"
+        },
+        "sftpPassword": {
+            "value": "password"
+        },
+        "onPremSqlServer": {
+            "value": "onpremserver"
+        },
+        "onPremDatabase": {
+            "value": "database"
+        },
+        "onPremUserName": {
+            "value": "username"
+        },
+        "onPremPassword": {
+            "value": "password"
+        },
+        "apiBaseUrl": {
+            "value": "https://api.example.com"
+        },
+        "apiKey": {
+            "value": "apikey"
+        },
+        "azureSqlServer": {
+            "value": "sqlserver"
+        },
+        "azureSqlDatabase": {
+            "value": "sqldatabase"
+        },
+        "azureSqlUserName": {
+            "value": "username"
+        },
+        "azureSqlPassword": {
+            "value": "password"
+        },
+        "adlsAccountName": {
+            "value": "adlsaccount"
+        },
+        "adlsFileSystem": {
+            "value": "filesystem"
+        }
+    }
+}
