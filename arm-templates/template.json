@@ -1,0 +1,697 @@
+{
+    "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+    "contentVersion": "1.0.0.0",
+    "parameters": {
+        "factoryName": {
+            "type": "string",
+            "metadata": "Data Factory name"
+        },
+        "location": {
+            "type": "string",
+            "defaultValue": "[resourceGroup().location]",
+            "metadata": "Location for all resources."
+        },
+        "sftpHost": {
+            "type": "string",
+            "metadata": "SFTP server host"
+        },
+        "sftpPort": {
+            "type": "int",
+            "defaultValue": 22
+        },
+        "sftpUserName": {
+            "type": "string",
+            "metadata": "SFTP username"
+        },
+        "sftpPassword": {
+            "type": "securestring",
+            "metadata": "SFTP password"
+        },
+        "onPremSqlServer": {
+            "type": "string",
+            "metadata": "On-premise SQL Server name"
+        },
+        "onPremDatabase": {
+            "type": "string",
+            "metadata": "On-premise database name"
+        },
+        "onPremUserName": {
+            "type": "string",
+            "metadata": "On-premise SQL username"
+        },
+        "onPremPassword": {
+            "type": "securestring",
+            "metadata": "On-premise SQL password"
+        },
+        "apiBaseUrl": {
+            "type": "string",
+            "metadata": "API base URL"
+        },
+        "apiKey": {
+            "type": "securestring",
+            "metadata": "API key"
+        },
+        "azureSqlServer": {
+            "type": "string",
+            "metadata": "Azure SQL Server name"
+        },
+        "azureSqlDatabase": {
+            "type": "string",
+            "metadata": "Azure SQL Database name"
+        },
+        "azureSqlUserName": {
+            "type": "string",
+            "metadata": "Azure SQL username"
+        },
+        "azureSqlPassword": {
+            "type": "securestring",
+            "metadata": "Azure SQL password"
+        },
+        "adlsAccountName": {
+            "type": "string",
+            "metadata": "ADLS Gen2 account name"
+        },
+        "adlsFileSystem": {
+            "type": "string",
+            "metadata": "ADLS file system name"
+        }
+    },
+    "variables": {
+        "factoryId": "[concat('Microsoft.DataFactory/factories/', parameters('factoryName'))]"
+    },
+    "resources": [
+        {
+            "type": "Microsoft.DataFactory/factories",
+            "apiVersion": "2018-06-01",
+            "name": "[parameters('factoryName')]",
+            "location": "[parameters('location')]",
+            "identity": {
+                "type": "SystemAssigned"
+            },
+            "properties": {
+                "publicNetworkAccess": "Enabled"
+            },
+            "resources": [
+                {
+                    "type": "integrationRuntimes",
+                    "apiVersion": "2018-06-01",
+                    "name": "SelfHostedIntegrationRuntime",
+                    "properties": {
+                        "type": "SelfHosted",
+                        "typeProperties": {}
+                    },
+                    "dependsOn": []
+                },
+                {
+                    "type": "linkedServices",
+                    "apiVersion": "2018-06-01",
+                    "name": "SftpLinkedService",
+                    "properties": {
+                        "type": "Sftp",
+                        "typeProperties": {
+                            "host": "[parameters('sftpHost')]",
+                            "port": "[parameters('sftpPort')]",
+                            "authenticationType": "Basic",
+                            "userName": "[parameters('sftpUserName')]",
+                            "password": {
+                                "type": "SecureString",
+                                "value": "[parameters('sftpPassword')]"
+                            },
+                            "skipHostKeyValidation": false
+                        }
+                    },
+                    "dependsOn": []
+                },
+                {
+                    "type": "linkedServices",
+                    "apiVersion": "2018-06-01",
+                    "name": "OnPremSqlLinkedService",
+                    "properties": {
+                        "type": "SqlServer",
+                        "typeProperties": {
+                            "connectionString": "[concat('Data Source=', parameters('onPremSqlServer'), ';Initial Catalog=', parameters('onPremDatabase'), ';User ID=', parameters('onPremUserName'), ';Password=', parameters('onPremPassword'), ';Integrated Security=False;Encrypt=True;TrustServerCertificate=False')]"
+                        },
+                        "connectVia": {
+                            "referenceName": "SelfHostedIntegrationRuntime",
+                            "type": "IntegrationRuntimeReference"
+                        }
+                    },
+                    "dependsOn": [
+                        "[resourceId('Microsoft.DataFactory/factories/integrationRuntimes', parameters('factoryName'), 'SelfHostedIntegrationRuntime')]"
+                    ]
+                },
+                {
+                    "type": "linkedServices",
+                    "apiVersion": "2018-06-01",
+                    "name": "HttpLinkedService",
+                    "properties": {
+                        "type": "HttpServer",
+                        "typeProperties": {
+                            "url": "[parameters('apiBaseUrl')]",
+                            "authenticationType": "Anonymous",
+                            "headers": {
+                                "Authorization": "[concat('Bearer ', parameters('apiKey'))]"
+                            }
+                        }
+                    },
+                    "dependsOn": []
+                },
+                {
+                    "type": "linkedServices",
+                    "apiVersion": "2018-06-01",
+                    "name": "AzureSqlLinkedService",
+                    "properties": {
+                        "type": "AzureSqlDatabase",
+                        "typeProperties": {
+                            "connectionString": "[concat('Server=tcp:', parameters('azureSqlServer'), '.database.windows.net,1433;Initial Catalog=', parameters('azureSqlDatabase'), ';Persist Security Info=False;User ID=', parameters('azureSqlUserName'), ';Password=', parameters('azureSqlPassword'), ';MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;')]"
+                        }
+                    },
+                    "dependsOn": []
+                },
+                {
+                    "type": "linkedServices",
+                    "apiVersion": "2018-06-01",
+                    "name": "AdlsGen2LinkedService",
+                    "properties": {
+                        "type": "AzureBlobFS",
+                        "typeProperties": {
+                            "url": "[concat('https://', parameters('adlsAccountName'), '.dfs.core.windows.net')]"
+                        }
+                    },
+                    "dependsOn": []
+                },
+                {
+                    "type": "datasets",
+                    "apiVersion": "2018-06-01",
+                    "name": "SftpBinaryDataset",
+                    "properties": {
+                        "linkedServiceName": {
+                            "referenceName": "SftpLinkedService",
+                            "type": "LinkedServiceReference"
+                        },
+                        "type": "Binary",
+                        "typeProperties": {
+                            "location": {
+                                "type": "SftpLocation",
+                                "fileName": {
+                                    "value": "@dataset().fileName",
+                                    "type": "Expression"
+                                },
+                                "folderPath": {
+                                    "value": "@dataset().folderPath",
+                                    "type": "Expression"
+                                }
+                            }
+                        },
+                        "parameters": {
+                            "fileName": {
+                                "type": "string"
+                            },
+                            "folderPath": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "dependsOn": [
+                        "[resourceId('Microsoft.DataFactory/factories/linkedServices', parameters('factoryName'), 'SftpLinkedService')]"
+                    ]
+                },
+                {
+                    "type": "datasets",
+                    "apiVersion": "2018-06-01",
+                    "name": "OnPremSqlDataset",
+                    "properties": {
+                        "linkedServiceName": {
+                            "referenceName": "OnPremSqlLinkedService",
+                            "type": "LinkedServiceReference"
+                        },
+                        "type": "SqlServerTable",
+                        "typeProperties": {
+                            "tableName": {
+                                "value": "@dataset().tableName",
+                                "type": "Expression"
+                            }
+                        },
+                        "parameters": {
+                            "tableName": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "dependsOn": [
+                        "[resourceId('Microsoft.DataFactory/factories/linkedServices', parameters('factoryName'), 'OnPremSqlLinkedService')]"
+                    ]
+                },
+                {
+                    "type": "datasets",
+                    "apiVersion": "2018-06-01",
+                    "name": "HttpJsonDataset",
+                    "properties": {
+                        "linkedServiceName": {
+                            "referenceName": "HttpLinkedService",
+                            "type": "LinkedServiceReference"
+                        },
+                        "type": "Json",
+                        "typeProperties": {
+                            "location": {
+                                "type": "HttpServerLocation",
+                                "relativeUrl": {
+                                    "value": "@dataset().relativeUrl",
+                                    "type": "Expression"
+                                }
+                            }
+                        },
+                        "parameters": {
+                            "relativeUrl": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "dependsOn": [
+                        "[resourceId('Microsoft.DataFactory/factories/linkedServices', parameters('factoryName'), 'HttpLinkedService')]"
+                    ]
+                },
+                {
+                    "type": "datasets",
+                    "apiVersion": "2018-06-01",
+                    "name": "AzureSqlDataset",
+                    "properties": {
+                        "linkedServiceName": {
+                            "referenceName": "AzureSqlLinkedService",
+                            "type": "LinkedServiceReference"
+                        },
+                        "type": "AzureSqlTable",
+                        "typeProperties": {
+                            "tableName": {
+                                "value": "@dataset().tableName",
+                                "type": "Expression"
+                            }
+                        },
+                        "parameters": {
+                            "tableName": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "dependsOn": [
+                        "[resourceId('Microsoft.DataFactory/factories/linkedServices', parameters('factoryName'), 'AzureSqlLinkedService')]"
+                    ]
+                },
+                {
+                    "type": "datasets",
+                    "apiVersion": "2018-06-01",
+                    "name": "AdlsRawDeltaDataset",
+                    "properties": {
+                        "linkedServiceName": {
+                            "referenceName": "AdlsGen2LinkedService",
+                            "type": "LinkedServiceReference"
+                        },
+                        "type": "Delta",
+                        "typeProperties": {
+                            "location": {
+                                "type": "AzureBlobFSLocation",
+                                "fileSystem": "[parameters('adlsFileSystem')]",
+                                "folderPath": "raw"
+                            }
+                        }
+                    },
+                    "dependsOn": [
+                        "[resourceId('Microsoft.DataFactory/factories/linkedServices', parameters('factoryName'), 'AdlsGen2LinkedService')]"
+                    ]
+                },
+                {
+                    "type": "datasets",
+                    "apiVersion": "2018-06-01",
+                    "name": "AdlsCuratedDeltaDataset",
+                    "properties": {
+                        "linkedServiceName": {
+                            "referenceName": "AdlsGen2LinkedService",
+                            "type": "LinkedServiceReference"
+                        },
+                        "type": "Delta",
+                        "typeProperties": {
+                            "location": {
+                                "type": "AzureBlobFSLocation",
+                                "fileSystem": "[parameters('adlsFileSystem')]",
+                                "folderPath": "curated"
+                            }
+                        }
+                    },
+                    "dependsOn": [
+                        "[resourceId('Microsoft.DataFactory/factories/linkedServices', parameters('factoryName'), 'AdlsGen2LinkedService')]"
+                    ]
+                },
+                {
+                    "type": "dataflows",
+                    "apiVersion": "2018-06-01",
+                    "name": "DataValidationStandardizationFlow",
+                    "properties": {
+                        "type": "MappingDataFlow",
+                        "typeProperties": {
+                            "sources": [
+                                {
+                                    "dataset": {
+                                        "referenceName": "AdlsRawDeltaDataset",
+                                        "type": "DatasetReference"
+                                    },
+                                    "name": "RawDataSource"
+                                }
+                            ],
+                            "sinks": [
+                                {
+                                    "dataset": {
+                                        "referenceName": "AdlsCuratedDeltaDataset",
+                                        "type": "DatasetReference"
+                                    },
+                                    "name": "CuratedDataSink"
+                                }
+                            ],
+                            "transformations": [
+                                {
+                                    "name": "ValidateData",
+                                    "type": "Filter",
+                                    "typeProperties": {
+                                        "condition": "not(isNull(column1))"
+                                    }
+                                },
+                                {
+                                    "name": "StandardizeData",
+                                    "type": "DerivedColumn",
+                                    "typeProperties": {
+                                        "columns": [
+                                            {
+                                                "name": "standardizedColumn",
+                                                "expression": "lower(column1)"
+                                            }
+                                        ]
+                                    }
+                                }
+                            ],
+                            "script": "source(output(\n\t\tcolumn1 as string\n\t),\n\tallowSchemaDrift: true,\n\tvalidateSchema: false,\n\tignoreNoFilesFound: false) ~> RawDataSource\nRawDataSource filter(not(isNull(column1))) ~> ValidateData\nValidateData derive(standardizedColumn = lower(column1)) ~> StandardizeData\nStandardizeData sink(allowSchemaDrift: true,\n\tvalidateSchema: false,\n\tinput(\n\t\tstandardizedColumn as string\n\t),\n\tdeletable:false,\n\tinsertable:true,\n\tupdateable:false,\n\tupsertable:false,\n\tformat: 'delta',\n\tmapColumn(\n\t\tstandardizedColumn\n\t)) ~> CuratedDataSink"
+                        }
+                    },
+                    "dependsOn": [
+                        "[resourceId('Microsoft.DataFactory/factories/datasets', parameters('factoryName'), 'AdlsRawDeltaDataset')]",
+                        "[resourceId('Microsoft.DataFactory/factories/datasets', parameters('factoryName'), 'AdlsCuratedDeltaDataset')]"
+                    ]
+                },
+                {
+                    "type": "pipelines",
+                    "apiVersion": "2018-06-01",
+                    "name": "IngestionPipeline",
+                    "properties": {
+                        "activities": [
+                            {
+                                "name": "CopyFromSftp",
+                                "type": "Copy",
+                                "dependsOn": [],
+                                "policy": {
+                                    "timeout": "7.00:00:00",
+                                    "retry": 0,
+                                    "retryIntervalInSeconds": 30,
+                                    "secureOutput": false,
+                                    "secureInput": false
+                                },
+                                "userProperties": [],
+                                "typeProperties": {
+                                    "source": {
+                                        "type": "BinarySource",
+                                        "storeSettings": {
+                                            "type": "SftpReadSettings"
+                                        }
+                                    },
+                                    "sink": {
+                                        "type": "DeltaSink",
+                                        "storeSettings": {
+                                            "type": "AzureBlobFSWriteSettings"
+                                        },
+                                        "formatSettings": {
+                                            "type": "DeltaWriteSettings"
+                                        }
+                                    },
+                                    "enableStaging": false
+                                },
+                                "inputs": [
+                                    {
+                                        "referenceName": "SftpBinaryDataset",
+                                        "type": "DatasetReference",
+                                        "parameters": {
+                                            "fileName": "@pipeline().parameters.sourceFileName",
+                                            "folderPath": "@pipeline().parameters.sourceFolderPath"
+                                        }
+                                    }
+                                ],
+                                "outputs": [
+                                    {
+                                        "referenceName": "AdlsRawDeltaDataset",
+                                        "type": "DatasetReference"
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "CopyFromOnPrem",
+                                "type": "Copy",
+                                "dependsOn": [
+                                    {
+                                        "activity": "CopyFromSftp",
+                                        "dependencyConditions": [
+                                            "Succeeded"
+                                        ]
+                                    }
+                                ],
+                                "policy": {
+                                    "timeout": "7.00:00:00",
+                                    "retry": 0,
+                                    "retryIntervalInSeconds": 30,
+                                    "secureOutput": false,
+                                    "secureInput": false
+                                },
+                                "userProperties": [],
+                                "typeProperties": {
+                                    "source": {
+                                        "type": "SqlServerSource",
+                                        "sqlReaderQuery": "@pipeline().parameters.sqlQuery"
+                                    },
+                                    "sink": {
+                                        "type": "DeltaSink",
+                                        "storeSettings": {
+                                            "type": "AzureBlobFSWriteSettings"
+                                        },
+                                        "formatSettings": {
+                                            "type": "DeltaWriteSettings"
+                                        }
+                                    },
+                                    "enableStaging": false
+                                },
+                                "inputs": [
+                                    {
+                                        "referenceName": "OnPremSqlDataset",
+                                        "type": "DatasetReference",
+                                        "parameters": {
+                                            "tableName": "@pipeline().parameters.sourceTable"
+                                        }
+                                    }
+                                ],
+                                "outputs": [
+                                    {
+                                        "referenceName": "AdlsRawDeltaDataset",
+                                        "type": "DatasetReference"
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "CopyFromApi",
+                                "type": "Copy",
+                                "dependsOn": [
+                                    {
+                                        "activity": "CopyFromOnPrem",
+                                        "dependencyConditions": [
+                                            "Succeeded"
+                                        ]
+                                    }
+                                ],
+                                "policy": {
+                                    "timeout": "7.00:00:00",
+                                    "retry": 0,
+                                    "retryIntervalInSeconds": 30,
+                                    "secureOutput": false,
+                                    "secureInput": false
+                                },
+                                "userProperties": [],
+                                "typeProperties": {
+                                    "source": {
+                                        "type": "JsonSource",
+                                        "httpRequestTimeout": "00:01:40",
+                                        "requestInterval": "00.00:00:00.010",
+                                        "requestMethod": "GET"
+                                    },
+                                    "sink": {
+                                        "type": "DeltaSink",
+                                        "storeSettings": {
+                                            "type": "AzureBlobFSWriteSettings"
+                                        },
+                                        "formatSettings": {
+                                            "type": "DeltaWriteSettings"
+                                        }
+                                    },
+                                    "enableStaging": false
+                                },
+                                "inputs": [
+                                    {
+                                        "referenceName": "HttpJsonDataset",
+                                        "type": "DatasetReference",
+                                        "parameters": {
+                                            "relativeUrl": "@pipeline().parameters.apiEndpoint"
+                                        }
+                                    }
+                                ],
+                                "outputs": [
+                                    {
+                                        "referenceName": "AdlsRawDeltaDataset",
+                                        "type": "DatasetReference"
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "DataFlowActivity",
+                                "type": "ExecuteDataFlow",
+                                "dependsOn": [
+                                    {
+                                        "activity": "CopyFromApi",
+                                        "dependencyConditions": [
+                                            "Succeeded"
+                                        ]
+                                    }
+                                ],
+                                "policy": {
+                                    "timeout": "7.00:00:00",
+                                    "retry": 0,
+                                    "retryIntervalInSeconds": 30,
+                                    "secureOutput": false,
+                                    "secureInput": false
+                                },
+                                "userProperties": [],
+                                "typeProperties": {
+                                    "dataflow": {
+                                        "referenceName": "DataValidationStandardizationFlow",
+                                        "type": "DataFlowReference"
+                                    },
+                                    "compute": {
+                                        "coreCount": 8,
+                                        "computeType": "General"
+                                    },
+                                    "traceLevel": "Fine",
+                                    "staging": {
+                                        "linkedService": {
+                                            "referenceName": "AdlsGen2LinkedService",
+                                            "type": "LinkedServiceReference"
+                                        },
+                                        "folderPath": "staging"
+                                    }
+                                }
+                            },
+                            {
+                                "name": "CopyToSql",
+                                "type": "Copy",
+                                "dependsOn": [
+                                    {
+                                        "activity": "DataFlowActivity",
+                                        "dependencyConditions": [
+                                            "Succeeded"
+                                        ]
+                                    }
+                                ],
+                                "policy": {
+                                    "timeout": "7.00:00:00",
+                                    "retry": 0,
+                                    "retryIntervalInSeconds": 30,
+                                    "secureOutput": false,
+                                    "secureInput": false
+                                },
+                                "userProperties": [],
+                                "typeProperties": {
+                                    "source": {
+                                        "type": "DeltaSource",
+                                        "deltaProperties": {
+                                            "versionAsOf": "latest"
+                                        }
+                                    },
+                                    "sink": {
+                                        "type": "AzureSqlSink",
+                                        "writeBehavior": "insert",
+                                        "sqlWriterUseTableLock": false
+                                    },
+                                    "enableStaging": false,
+                                    "translator": {
+                                        "type": "TabularTranslator",
+                                        "mappings": [
+                                            {
+                                                "source": {
+                                                    "name": "standardizedColumn",
+                                                    "type": "String"
+                                                },
+                                                "sink": {
+                                                    "name": "StandardizedColumn",
+                                                    "type": "String"
+                                                }
+                                            }
+                                        ]
+                                    }
+                                },
+                                "inputs": [
+                                    {
+                                        "referenceName": "AdlsCuratedDeltaDataset",
+                                        "type": "DatasetReference"
+                                    }
+                                ],
+                                "outputs": [
+                                    {
+                                        "referenceName": "AzureSqlDataset",
+                                        "type": "DatasetReference",
+                                        "parameters": {
+                                            "tableName": "@pipeline().parameters.targetTable"
+                                        }
+                                    }
+                                ]
+                            }
+                        ],
+                        "parameters": {
+                            "sourceFileName": {
+                                "type": "string"
+                            },
+                            "sourceFolderPath": {
+                                "type": "string"
+                            },
+                            "sourceTable": {
+                                "type": "string"
+                            },
+                            "sqlQuery": {
+                                "type": "string"
+                            },
+                            "apiEndpoint": {
+                                "type": "string"
+                            },
+                            "targetTable": {
+                                "type": "string"
+                            }
+                        },
+                        "variables": {},
+                        "folder": {
+                            "name": "Ingestion"
+                        },
+                        "annotations": []
+                    },
+                    "dependsOn": [
+                        "[resourceId('Microsoft.DataFactory/factories/datasets', parameters('factoryName'), 'SftpBinaryDataset')]",
+                        "[resourceId('Microsoft.DataFactory/factories/datasets', parameters('factoryName'), 'OnPremSqlDataset')]",
+                        "[resourceId('Microsoft.DataFactory/factories/datasets', parameters('factoryName'), 'HttpJsonDataset')]",
+                        "[resourceId('Microsoft.DataFactory/factories/datasets', parameters('factoryName'), 'AzureSqlDataset')]",
+                        "[resourceId('Microsoft.DataFactory/factories/datasets', parameters('factoryName'), 'AdlsRawDeltaDataset')]",
+                        "[resourceId('Microsoft.DataFactory/factories/datasets', parameters('factoryName'), 'AdlsCuratedDeltaDataset')]",
+                        "[resourceId('Microsoft.DataFactory/factories/dataflows', parameters('factoryName'), 'DataValidationStandardizationFlow')]"
+                    ]
+                }
+            ]
+        }
+    ]
+}
